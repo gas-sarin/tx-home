@@ -40,6 +40,7 @@ import com.termux.api.apis.TelephonyAPI;
 import com.termux.api.apis.TextToSpeechAPI;
 import com.termux.api.apis.ToastAPI;
 import com.termux.api.apis.TorchAPI;
+import com.termux.api.apis.TxMediaAPI;
 import com.termux.api.apis.UsbAPI;
 import com.termux.api.apis.VibrateAPI;
 import com.termux.api.apis.VolumeAPI;
@@ -220,6 +221,9 @@ public class TermuxApiReceiver extends BroadcastReceiver {
                 if (TermuxApiPermissionActivity.checkAndRequestPermissions(context, intent, Manifest.permission.READ_PHONE_STATE, Manifest.permission.SEND_SMS)) {
                     SmsSendAPI.onReceive(this, context, intent);
                 }
+                break;
+            case "TxMedia":
+                TxMediaAPI.onReceive(this, context, intent);
                 break;
             case "StorageGet":
                 StorageGetAPI.onReceive(this, context, intent);

@@ -311,10 +311,12 @@ tasks.register('buildTxApi') {
 // txd (Rust): daemon que expoe funcoes do Android como arquivos. Opcional no build local:
 // sem cargo/target a tarefa avisa e segue (no CI, TX_REQUIRE_TXD=1 torna a falha fatal).
 tasks.register('buildTxd') {
-    def srcDir = rootProject.layout.projectDirectory.dir('txd').asFile
+    def root = rootProject.layout.projectDirectory
+    // [pasta, argumentos extras do cargo, binarios]
+    def crates = [['txd', [], ['txd']], ['txbridge', ['--features', 'mpris'], ['txmedia']]]
     def outDir = txAssets.map { it.dir("txhome/rust") }
     def targetDir = layout.buildDirectory.dir('txd-target')
-    inputs.files(fileTree(dir: srcDir, excludes: ['target/**']))
+    crates.each { c -> inputs.files(fileTree(dir: root.dir(c[0]).asFile, excludes: ['target/**'])) }
     inputs.property('abis', txAbis.join(','))
     outputs.dir(outDir)
     doLast {
@@ -328,35 +330,37 @@ tasks.register('buildTxd') {
                        'x86_64'     : ['x86_64-linux-android', 'x86_64-linux-android'],
                        'x86'        : ['i686-linux-android', 'i686-linux-android']]
         def cargo = System.getenv('CARGO') ?: 'cargo'
-        txAbis.each { abi ->
+        crates.each { crate -> txAbis.each { abi ->
             def t = triples[abi]
             if (t == null) return
             def linker = new File(clangDir, "${t[1]}24-clang").absolutePath
             def envKey = "CARGO_TARGET_${t[0].toUpperCase().replace('-', '_')}_LINKER".toString()
             def pb = new ProcessBuilder(cargo, 'build', '--release', '--target', t[0],
-                    '--manifest-path', new File(srcDir, 'Cargo.toml').absolutePath)
+                    '--manifest-path', root.file("${crate[0]}/Cargo.toml").asFile.absolutePath)
+            pb.command().addAll(crate[1])
             pb.environment().put(envKey, linker)
-            pb.environment().put('CARGO_TARGET_DIR', targetDir.get().asFile.absolutePath)
+            pb.environment().put('CARGO_TARGET_DIR', new File(targetDir.get().asFile, crate[0]).absolutePath)
             pb.redirectErrorStream(true)
             Process proc = null
             try {
                 proc = pb.start()
             } catch (IOException e) {
                 if (required) throw new GradleException("cargo nao encontrado: ${e.message}")
-                logger.warn("tx-home: cargo nao encontrado; o txd nao sera incluido (${e.message})")
+                logger.warn("tx-home: cargo nao encontrado; ${crate[0]} nao sera incluido (${e.message})")
                 return
             }
             def text = proc.inputStream.text
             if (proc.waitFor() != 0) {
                 if (required) throw new GradleException("cargo falhou para $abi:\n$text")
-                logger.warn("tx-home: cargo falhou para $abi; o txd nao sera incluido:\n$text")
+                logger.warn("tx-home: cargo falhou para $abi; ${crate[0]} nao sera incluido:\n$text")
                 return
             }
-            def built = new File(targetDir.get().asFile, "${t[0]}/release/txd")
-            def dest = new File(outDir.get().asFile, "$abi/txd")
-            dest.parentFile.mkdirs()
-            dest.bytes = built.bytes
-        }
+            crate[2].each { name ->
+                def dest = new File(outDir.get().asFile, "$abi/$name")
+                dest.parentFile.mkdirs()
+                dest.bytes = new File(targetDir.get().asFile, "${crate[0]}/${t[0]}/release/$name").bytes
+            }
+        } }
     }
 }
 

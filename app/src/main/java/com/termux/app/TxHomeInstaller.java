@@ -77,6 +77,7 @@ final class TxHomeInstaller {
             // 6) txd (daemon Rust): opcional, so existe se o build conseguiu compila-lo
             installTxd(ctx, bin);
             installTxprobe(ctx, bin);
+            installRust(ctx, bin, "txmedia");
 
             new File(PREFIX, "tmp").mkdirs();
             writeText(stampFile, stamp, 0600);
@@ -118,6 +119,20 @@ final class TxHomeInstaller {
             }
         } catch (Throwable t) {
             Logger.logStackTraceWithMessage(LOG_TAG, "falha ao instalar o txd (seguindo sem ele)", t);
+        }
+    }
+
+    private static void installRust(Context ctx, File bin, String name) {
+        for (String abi : Build.SUPPORTED_ABIS) {
+            File dest = new File(bin, name);
+            try (InputStream probe = ctx.getAssets().open("txhome/rust/" + abi + "/" + name)) {
+                if (dest.exists()) dest.delete();
+                copyAsset(ctx, "txhome/rust/" + abi + "/" + name, dest);
+                Os.chmod(dest.getAbsolutePath(), 0700);
+                return;
+            } catch (Exception e) {
+                Logger.logWarn(LOG_TAG, name + " (" + abi + "): " + e.getMessage());
+            }
         }
     }
 

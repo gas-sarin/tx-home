@@ -1,0 +1,25 @@
+[package]
+name = "txphone"
+version = "0.1.0"
+edition = "2021"
+description = "tx-home: ponte de mídia Android <-> MPRIS"
+license = "GPL-3.0-only"
+
+[features]
+default = []
+mpris = ["dep:zbus"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zbus = { version = "5", optional = true }
+
+[[bin]]
+name = "txmedia"
+path = "src/bin/txmedia.rs"
+required-features = ["mpris"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
