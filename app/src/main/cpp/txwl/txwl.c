@@ -49,6 +49,7 @@ static struct {
     void (*tx_apply)(void *);
     void (*tx_buffer)(void *, void *, void *, int);
     void (*tx_visible)(void *, void *, int8_t);
+    void (*tx_reparent)(void *, void *, void *);
     void (*ab_describe)(void *, void *);
     int (*ab_recv)(int, void **);
     void (*ab_release)(void *);
@@ -92,12 +93,13 @@ static int load_api(void) {
     L(tx_apply, "ASurfaceTransaction_apply");
     L(tx_buffer, "ASurfaceTransaction_setBuffer");
     L(tx_visible, "ASurfaceTransaction_setVisibility");
+    L(tx_reparent, "ASurfaceTransaction_reparent");
     L(ab_describe, "AHardwareBuffer_describe");
     L(ab_recv, "AHardwareBuffer_recvHandleFromUnixSocket");
     L(ab_release, "AHardwareBuffer_release");
 #undef L
     ok = A.sc_create && A.sc_release && A.tx_create && A.tx_delete && A.tx_apply && A.tx_buffer
-         && A.ab_describe && A.ab_recv && A.ab_release;
+         && A.ab_describe && A.ab_recv && A.ab_release && A.tx_reparent;
     if (!ok) LOGE("faltam funcoes de ASurfaceControl/AHardwareBuffer (precisa de Android 10+)");
     return ok;
 }
@@ -247,6 +249,13 @@ static void *run(void *arg) {
 /* solta so a tela; socket, cliente e buffers continuam. Chamar com mu travado */
 static void detach(void) {
     if (S.sc) {
+        /* sc_release so solta a referencia: sem o reparent a camada antiga fica na tela */
+        void *t = A.tx_create();
+        if (t) {
+            A.tx_reparent(t, S.sc, NULL);
+            A.tx_apply(t);
+            A.tx_delete(t);
+        }
         A.sc_release(S.sc);
         S.sc = NULL;
     }
