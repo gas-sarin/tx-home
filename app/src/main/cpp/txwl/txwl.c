@@ -64,8 +64,6 @@ static struct {
     int pending, dropped; /* depois de uma rotacao: ainda sem quadro do tamanho novo */
     long long t0;
     unsigned frames;
-    unsigned rx; /* diag: quadros recebidos desde o ultimo giro */
-    long long tl;
     char path[108];
 } S = {.cli = -1, .last = -1};
 
@@ -203,18 +201,7 @@ static void session(int c) {
             int f = m.b ? fence : -1;
             if (!m.b && fence >= 0) close(fence);
             pthread_mutex_lock(&mu);
-            /* diag: os 10 primeiros quadros apos girar e depois 1 por segundo */
-            int log = ++S.rx <= 10 || now_ms() - S.tl >= 1000, pronto = -1;
-            if (log && f >= 0) {
-                struct pollfd pf = {f, POLLIN, 0};
-                pronto = poll(&pf, 1, 100); /* 1 = fence sinalizada, 0 = pendente */
-            }
-            int shown = present((int)m.a, f);
-            if (log) {
-                S.tl = now_ms();
-                LOGI("diag: quadro %u slot %u apresentado=%d sc=%d fence=%d", S.rx, m.a, shown, S.sc != NULL, pronto);
-            }
-            if (shown) {
+            if (present((int)m.a, f)) {
                 S.last = (int)m.a;
                 S.frames++;
             }
@@ -296,7 +283,6 @@ JNIEXPORT jboolean JNICALL Java_com_termux_wayland_Presenter_start(JNIEnv *env, 
             if (S.cli >= 0) shutdown(S.cli, SHUT_RDWR);
             S.last = -1; /* quadro antigo nunca volta a tela */
             S.pending = 1;
-            S.rx = 0;
             S.dropped = 0;
             S.t0 = now_ms();
         }
