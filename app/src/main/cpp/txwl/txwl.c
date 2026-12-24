@@ -50,6 +50,8 @@ static struct {
     void (*tx_buffer)(void *, void *, void *, int);
     void (*tx_visible)(void *, void *, int8_t);
     void (*tx_reparent)(void *, void *, void *);
+    void (*tx_damage)(void *, void *, const int32_t *, uint32_t);
+    void (*tx_alpha)(void *, void *, float);
     void (*ab_describe)(void *, void *);
     int (*ab_recv)(int, void **);
     void (*ab_release)(void *);
@@ -94,12 +96,15 @@ static int load_api(void) {
     L(tx_buffer, "ASurfaceTransaction_setBuffer");
     L(tx_visible, "ASurfaceTransaction_setVisibility");
     L(tx_reparent, "ASurfaceTransaction_reparent");
+    L(tx_damage, "ASurfaceTransaction_setDamageRegion");
+    L(tx_alpha, "ASurfaceTransaction_setBufferAlpha");
     L(ab_describe, "AHardwareBuffer_describe");
     L(ab_recv, "AHardwareBuffer_recvHandleFromUnixSocket");
     L(ab_release, "AHardwareBuffer_release");
 #undef L
     ok = A.sc_create && A.sc_release && A.tx_create && A.tx_delete && A.tx_apply && A.tx_buffer
-         && A.ab_describe && A.ab_recv && A.ab_release && A.tx_reparent;
+         && A.ab_describe && A.ab_recv && A.ab_release && A.tx_reparent &&
+           A.tx_damage && A.tx_alpha;
     if (!ok) LOGE("faltam funcoes de ASurfaceControl/AHardwareBuffer (precisa de Android 10+)");
     return ok;
 }
@@ -152,6 +157,11 @@ static int present(int slot, int fence) {
         S.shown = 1;
     }
     A.tx_buffer(t, S.sc, S.bufs[slot], fence); /* o framework passa a ser dono do fence fd */
+    /* o mango reusa o mesmo buffer, e em paisagem o HWC de alguns aparelhos repete a imagem
+     * antiga: marca tudo como alterado e usa alpha < 1 pra tentar tirar a camada do overlay */
+    int32_t all[4] = {0, 0, S.w, S.h};
+    A.tx_damage(t, S.sc, all, 1);
+    A.tx_alpha(t, S.sc, 0.996f);
     A.tx_apply(t);
     A.tx_delete(t);
     return 1;
