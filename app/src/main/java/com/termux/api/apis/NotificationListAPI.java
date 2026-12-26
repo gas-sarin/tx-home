@@ -1,6 +1,7 @@
 package com.termux.api.apis;
 
 import android.app.Notification;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.service.notification.NotificationListenerService;
@@ -34,7 +35,21 @@ public class NotificationListAPI {
 
     static void listNotifications(Context context, JsonWriter out) throws Exception {
         NotificationService notificationService = NotificationService.get();
-        StatusBarNotification[] notifications = notificationService.getActiveNotifications();
+        StatusBarNotification[] notifications = null;
+        try {
+            if (notificationService != null)
+                notifications = notificationService.getActiveNotifications();
+        } catch (RuntimeException e) {
+            Logger.logWarn(LOG_TAG, "getActiveNotifications: " + e.getMessage());
+        }
+        if (notifications == null) {
+            // Listener desconectado (sem permissao, ou o Android reiniciou o app): lista vazia
+            // em vez de erro, senao quem consulta em loop enche o aparelho de notificacoes.
+            NotificationListenerService.requestRebind(new ComponentName(context, NotificationService.class));
+            out.beginArray();
+            out.endArray();
+            return;
+        }
 
         out.beginArray();
         for (StatusBarNotification n : notifications) {

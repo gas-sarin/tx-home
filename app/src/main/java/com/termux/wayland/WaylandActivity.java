@@ -336,20 +336,41 @@ public class WaylandActivity extends Activity implements SurfaceHolder.Callback 
 
     @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-        bufW = width;
-        bufH = height;
-        touch.bufW = width;
-        touch.bufH = height;
-        timing("surfaceChanged");
-        publishSurface(width, height);
-        Presenter.start(holder.getSurface(), TermuxConstants.TERMUX_TMP_PREFIX_DIR_PATH + "/" + SOCKET_NAME,
-                width, height);
-        redraw();
-        waitFirstFrame(Presenter.frames(), 0);
+        ui.removeCallbacks(applySurface);
+        applySurface.run();
     }
+
+    /* tamanho ja entregue ao compositor; estatico como o estado nativo do Presenter */
+    private static int sentW, sentH;
+
+    /** Bloqueada, a tela pode passar por retrato. Nao repassa essa troca de tamanho: espera
+     * desbloquear, senao o compositor redimensiona duas vezes seguidas e fica preto. */
+    private final Runnable applySurface = new Runnable() {
+        @Override
+        public void run() {
+            SurfaceHolder holder = view.getHolder();
+            if (!holder.getSurface().isValid()) return;
+            int width = holder.getSurfaceFrame().width(), height = holder.getSurfaceFrame().height();
+            boolean resized = sentW > 0 && (width != sentW || height != sentH);
+            if (resized && (getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()
+                    || !getSystemService(android.os.PowerManager.class).isInteractive())) {
+                ui.postDelayed(this, 300);
+                return;
+            }
+            sentW = bufW = touch.bufW = width;
+            sentH = bufH = touch.bufH = height;
+            timing("surfaceChanged");
+            publishSurface(width, height);
+            Presenter.start(holder.getSurface(), TermuxConstants.TERMUX_TMP_PREFIX_DIR_PATH + "/" + SOCKET_NAME,
+                    width, height);
+            redraw();
+            waitFirstFrame(Presenter.frames(), 0);
+        }
+    };
 
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
+        ui.removeCallbacks(applySurface);
         Presenter.stop();
     }
 
