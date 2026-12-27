@@ -365,14 +365,20 @@ public class WaylandActivity extends Activity implements SurfaceHolder.Callback 
                     width, height);
             redraw();
             waitFirstFrame(Presenter.frames(), 0);
+            ui.removeCallbacks(watchdog);
+            ui.postDelayed(watchdog, 2500);
+            ui.postDelayed(watchdog, 6000);
         }
     };
 
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
         ui.removeCallbacks(applySurface);
+        ui.removeCallbacks(watchdog);
         Presenter.stop();
     }
+
+    private final Runnable watchdog = Presenter::kick;
 
     /* ---- P1/P2 ---- */
 

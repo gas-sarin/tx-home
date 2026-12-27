@@ -211,10 +211,9 @@ static void session(int c) {
             int f = m.b ? fence : -1;
             if (!m.b && fence >= 0) close(fence);
             pthread_mutex_lock(&mu);
-            if (present((int)m.a, f)) {
-                S.last = (int)m.a;
-                S.frames++;
-            }
+            /* guarda mesmo sem tela (bloqueada): o compositor parado nao manda outro */
+            if (S.bw[m.a] == S.w && S.bh[m.a] == S.h) S.last = (int)m.a;
+            if (present((int)m.a, f)) S.frames++;
             pthread_mutex_unlock(&mu);
         } else if (fence >= 0) {
             close(fence);
@@ -322,6 +321,18 @@ JNIEXPORT void JNICALL Java_com_termux_wayland_Presenter_stop(JNIEnv *env, jclas
     (void)cls;
     pthread_mutex_lock(&mu);
     detach();
+    pthread_mutex_unlock(&mu);
+}
+
+/* surface sem nenhum quadro: derruba o cliente, que reconecta e redesenha */
+JNIEXPORT void JNICALL Java_com_termux_wayland_Presenter_kick(JNIEnv *env, jclass cls) {
+    (void)env;
+    (void)cls;
+    pthread_mutex_lock(&mu);
+    if (S.sc && !S.shown && S.cli >= 0) {
+        LOGI("sem quadro: reconectando o compositor");
+        shutdown(S.cli, SHUT_RDWR);
+    }
     pthread_mutex_unlock(&mu);
 }
 

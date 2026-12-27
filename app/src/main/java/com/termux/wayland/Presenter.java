@@ -16,6 +16,9 @@ final class Presenter {
     /** Solta a surface; o socket e o cliente continuam vivos. */
     static native void stop();
 
+    /** Reconecta o compositor se a surface atual ainda nao mostrou nada. */
+    static native void kick();
+
     /** acao: 0 down, 1 up, 2 move. */
     static native void touch(int action, int id, int x, int y);
 
